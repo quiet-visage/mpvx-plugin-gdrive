@@ -26,7 +26,7 @@ The plugin tells mpvx an address and a key for each video. mpvx plays from there
 
 ## Building
 
-Needs GCC 16 or newer, CMake 3.25, and the development files of libcurl 8 and OpenSSL. The preset `dev` expects mpvx's source beside this folder, in `../mpvx`:
+Needs GCC 16 or newer, CMake 3.25, and the development files of libcurl 8. The preset `dev` expects mpvx's source beside this folder, in `../mpvx`:
 
 ```sh
 cmake --preset dev

@@ -18,7 +18,8 @@ inline constexpr std::string_view kScopeFull = "https://www.googleapis.com/auth/
 [[nodiscard]] std::string random_token(std::size_t bytes);  // getrandom(2), base64url
 [[nodiscard]] std::string make_verifier();                   // 64 random bytes → 86 chars
 [[nodiscard]] std::string challenge_s256(std::string_view verifier);
-[[nodiscard]] std::string sha256(std::string_view data);     // raw 32 bytes
+// Raw 32 bytes. Its own code, so that the program works with any version of OpenSSL, or none.
+[[nodiscard]] std::string sha256(std::string_view data);
 
 struct AuthUrlParams {
     std::string client_id;

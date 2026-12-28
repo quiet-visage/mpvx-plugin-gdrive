@@ -17,7 +17,6 @@ option(MPVX_GDRIVE_STATIC_RUNTIME "Link the C++ library into the program, for a 
 if(PROJECT_IS_TOP_LEVEL)
     include(cmake/Standalone.cmake)
 endif()
-find_package(OpenSSL REQUIRED COMPONENTS Crypto)
 
 # Everything but main(): on Android the plugin is a part of the app.
 add_library(mpvx_gdrive STATIC
@@ -39,7 +38,7 @@ add_library(mpvx_gdrive STATIC
     src/gdrive/streams.cpp
 )
 target_include_directories(mpvx_gdrive PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
-target_link_libraries(mpvx_gdrive PUBLIC mpvx::plugin_sdk PRIVATE OpenSSL::Crypto mpvx_warnings mpvx_hardening)
+target_link_libraries(mpvx_gdrive PUBLIC mpvx::plugin_sdk PRIVATE mpvx_warnings mpvx_hardening)
 set_target_properties(mpvx_gdrive PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 # The package is put together in <build folder>/package, for `mpvx --plugin-dev` and package.sh.
