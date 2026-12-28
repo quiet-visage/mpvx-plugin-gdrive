@@ -1,0 +1,40 @@
+{
+  "version": 6,
+  "cmakeMinimumRequired": { "major": 3, "minor": 25, "patch": 0 },
+  "configurePresets": [
+    {
+      "name": "base",
+      "hidden": true,
+      "generator": "Unix Makefiles",
+      "binaryDir": "${sourceDir}/build/${presetName}"
+    },
+    {
+      "name": "dev",
+      "displayName": "Debug, with the SDK of ../mpvx",
+      "inherits": "base",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "MPVX_WARNINGS_AS_ERRORS": "ON",
+        "CPM_mpvx_SOURCE": "${sourceDir}/../mpvx",
+        "CPM_SOURCE_CACHE": "${sourceDir}/../mpvx/.cpm-cache"
+      }
+    },
+    {
+      "name": "release",
+      "displayName": "What package.sh packs, with the SDK of the pinned mpvx",
+      "inherits": "base",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "MPVX_GDRIVE_TESTS": "OFF",
+        "MPVX_GDRIVE_STATIC_RUNTIME": "ON"
+      }
+    }
+  ],
+  "buildPresets": [
+    { "name": "dev", "configurePreset": "dev" },
+    { "name": "release", "configurePreset": "release" }
+  ],
+  "testPresets": [
+    { "name": "dev", "configurePreset": "dev", "output": { "outputOnFailure": true } }
+  ]
+}
