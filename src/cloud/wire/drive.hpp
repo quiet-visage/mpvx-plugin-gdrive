@@ -53,6 +53,7 @@ struct File {
     std::optional<ShortcutDetails> shortcutDetails;
     std::optional<std::string> driveId;
     std::optional<bool> trashed;
+    std::optional<bool> isAppAuthorized;  // this OAuth client made it, or the user opened it with it
     std::optional<std::string> webViewLink;
     std::optional<std::string> headRevisionId;
     std::optional<std::map<std::string, std::string>> appProperties;

@@ -60,6 +60,8 @@ public:
     Result<std::string> start_page_token(std::string_view drive_id = {});
     Result<wire::ChangeList> changes(std::string_view page_token, std::string_view drive_id = {});
     Result<wire::File> create_folder(std::string_view name, std::string_view parent);
+    // Folders of that name directly in My Drive, with createdTime and isAppAuthorized. `name` is mpvx's own.
+    Result<wire::FileList> folders_named(std::string_view name);
     Result<wire::File> copy(std::string_view id, const wire::UploadMeta& meta);
     Result<wire::FileList> find_by_app_property(std::string_view key, std::string_view value);
 

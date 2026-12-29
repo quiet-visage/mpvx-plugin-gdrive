@@ -363,6 +363,7 @@ std::string FakeGoogle::respond(const Request& r, int fd, bool& streamed) {
         }
         if (!f.md5.empty()) j += std::format(R"(,"md5Checksum":"{}")", f.md5);
         j += std::format(R"(,"modifiedTime":"{}","createdTime":"{}")", f.modified, f.modified);
+        if (f.app_authorized) j += R"(,"isAppAuthorized":true)";
         j += R"(,"parents":[)";
         for (std::size_t i = 0; i < f.parents.size(); ++i) j += std::format(R"({}"{}")", i ? "," : "", esc(f.parents[i]));
         j += "]";
@@ -483,9 +484,11 @@ std::string FakeGoogle::respond(const Request& r, int fd, bool& streamed) {
             prop_val = q.substr(v, q.find('\'', v) - v);
         }
         const std::string drive = qp["corpora"] == "drive" ? qp["driveId"] : std::string();
+        std::string name;
+        if (q.starts_with("name = '")) name = q.substr(8, q.find('\'', 8) - 8);
         std::vector<const FakeFile*> match;
         for (const auto& [id, f] : files_) {
-            if (f.trashed) continue;
+            if (f.trashed || (!name.empty() && f.name != name)) continue;
             const bool is_folder = f.mime == "application/vnd.google-apps.folder";
             if (folders_only != is_folder) continue;
             if (!parent.empty() && std::ranges::find(f.parents, parent) == f.parents.end()) continue;
@@ -507,6 +510,7 @@ std::string FakeGoogle::respond(const Request& r, int fd, bool& streamed) {
         f.id = std::format("fold{}", ++file_seq_);
         f.name = json_field(r.body, "name");
         f.mime = json_field(r.body, "mimeType");
+        f.app_authorized = true;
         f.parents = json_array(r.body, "parents");
         for (auto& p : f.parents) {
             if (p == "root") p = root_id_;

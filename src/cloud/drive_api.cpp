@@ -183,6 +183,14 @@ Result<wire::File> DriveApi::create_folder(std::string_view name, std::string_vi
     return call_json<wire::File>(post_json(ep_.api + "/files?supportsAllDrives=true&fields=id,name", json::write(f)));
 }
 
+Result<wire::FileList> DriveApi::folders_named(std::string_view name) {
+    ListQuery q;
+    q.q = std::format("name = '{}' and mimeType = '{}' and 'root' in parents and trashed = false", name, kFolderMime);
+    q.fields = "files(id,name,createdTime,isAppAuthorized)";
+    q.page_size = 100;
+    return list(q);
+}
+
 Result<wire::File> DriveApi::copy(std::string_view id, const wire::UploadMeta& meta) {
     if (!is_drive_id(id)) return fail(ErrorCode::Invalid, "Invalid Drive file ID.");
     return call_json<wire::File>(

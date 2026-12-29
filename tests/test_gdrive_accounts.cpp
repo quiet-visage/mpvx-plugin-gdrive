@@ -243,6 +243,53 @@ TEST_CASE("Drive plugin: another window changes the accounts", "[gdrive][account
     REQUIRE(m.wrong == "");
 }
 
+TEST_CASE("Drive plugin: signing in on another computer finds the mpvx folder", "[gdrive][accounts]") {
+    constexpr std::string_view kFolder = "application/vnd.google-apps.folder";
+    const auto folder = [&](std::string id, std::string name, std::string created, bool own, std::string parent = "ROOT") {
+        test::FakeFile f;
+        f.id = std::move(id);
+        f.name = std::move(name);
+        f.mime = kFolder;
+        f.parents = {std::move(parent)};
+        f.modified = std::move(created);
+        f.app_authorized = own;
+        return f;
+    };
+    const auto made = [](FakeMpvx& m) { return m.google.count("POST", "/drive/v3/files"); };
+    {
+        FakeMpvx m;
+        m.google.add_file(folder("newer", "mpvx", "2026-02-01T00:00:00.000Z", true));
+        m.google.add_file(folder("own", "mpvx", "2026-01-01T00:00:00.000Z", true));
+        // Older, but not mpvx's: it couldn't save there. Nor is one deeper down, or with another name.
+        m.google.add_file(folder("a-users", "mpvx", "2025-01-01T00:00:00.000Z", false));
+        m.google.add_file(folder("deeper", "mpvx", "2025-01-01T00:00:00.000Z", true, "own"));
+        m.google.add_file(folder("films", "Films", "2025-01-01T00:00:00.000Z", true));
+        m.start();
+        m.connect();
+        REQUIRE(wait_until([&] { return !m.folders().empty(); }));
+        REQUIRE(m.folders() == Texts{"gdrive://me1/folder/own"});
+        REQUIRE(made(m) == 0);
+        REQUIRE(m.wrong == "");
+    }
+    {
+        FakeMpvx m;  // only the user's own: mpvx makes one for itself
+        m.google.add_file(folder("a-users", "mpvx", "2025-01-01T00:00:00.000Z", false));
+        m.start();
+        m.connect();
+        REQUIRE(wait_until([&] { return m.folders().size() == 1; }));
+        REQUIRE(m.folders()[0].starts_with("gdrive://me1/folder/fold"));
+        REQUIRE(made(m) == 1);
+    }
+    {
+        FakeMpvx m;  // not known whether there is one: no second one
+        m.google.fail({.path_prefix = "/drive/v3/files", .status = 400, .reason = "badRequest", .count = 1000});
+        m.start();
+        m.connect();
+        REQUIRE(made(m) == 0);
+        REQUIRE(m.folders().empty());
+    }
+}
+
 TEST_CASE("Drive plugin: the page never has more than mpvx shows", "[gdrive][accounts]") {
     gdrive::PageState s;
     for (int i = 0; i < 300; ++i) {

@@ -424,15 +424,29 @@ Result<std::string> AccountService::mpvx_folder(const std::string& id) {
     if (auto folder = known(); !folder.empty()) return folder;
     const auto drive = api(id);
     if (!drive) return fail(ErrorCode::NeedsSignIn, "This account needs to sign in again.");
-    // mpvx made it, so mpvx may always save into it, whatever else it may do (§7.8).
-    auto f = drive->create_folder("mpvx", "root");
-    if (!f) return std::unexpected(f.error());
-    std::string out = f->id;
+    // Another computer or an earlier installation may have made it. mpvx may always save into a folder that it
+    // made, whatever else it may do (§7.8). The oldest one: that is where the videos are.
+    const auto there = drive->folders_named("mpvx");
+    if (!there) return std::unexpected(there.error());
+    const bool any = account(id).value_or(Account{}).scopes == cloud::ScopeSet::Full;
+    const cloud::wire::File* oldest = nullptr;
+    for (const cloud::wire::File& f : there->files) {
+        if (!any && !f.isAppAuthorized.value_or(false)) continue;
+        if (!oldest || f.createdTime < oldest->createdTime) oldest = &f;
+    }
+    std::string out;
+    if (oldest) {
+        out = oldest->id;
+    } else {
+        const auto made = drive->create_folder("mpvx", "root");
+        if (!made) return std::unexpected(made.error());
+        out = made->id;
+    }
     change([&](cloud::Registry& r) {
         Account* const a = r.account(id);
         if (!a) return;
-        a->app_folders.push_back(f->id);
-        if (a->mpvx_folder_id.empty()) a->mpvx_folder_id = f->id;
+        a->app_folders.push_back(out);
+        if (a->mpvx_folder_id.empty()) a->mpvx_folder_id = out;
         out = a->mpvx_folder_id;
     });
     return out;

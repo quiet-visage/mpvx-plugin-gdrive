@@ -37,6 +37,7 @@ struct FakeFile {
     std::string shortcut_target{};
     std::string shortcut_target_mime{};
     bool trashed{false};
+    bool app_authorized{false};  // made by mpvx
 };
 
 struct Fault {
