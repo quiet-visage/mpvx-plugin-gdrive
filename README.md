@@ -38,6 +38,8 @@ mpvx --plugin-dev build/dev/package     # try it; ./try.sh does that in a profil
 
 `package.sh` links the C++ library into the program, so it also needs the static one (Fedora: `libstdc++-static`).
 
+A tag such as `v1.0.0` makes GitHub build, check and publish a release (`.github/workflows/release.yml`). The package is for x86_64 and needs glibc 2.38 or newer and libcurl, such as in Ubuntu 24.04 or Debian 13.
+
 Some tests need the real mpvx. They are built inside mpvx's build:
 
 ```sh

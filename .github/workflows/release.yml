@@ -1,0 +1,96 @@
+# A tag such as v1.0.0 builds and publishes a release. mpvx's list only takes packages that were built here:
+#   gh attestation verify gdrive-1.0.0-linux-x86_64.tar.gz --repo quiet-visage/mpvx-plugin-gdrive
+# Started by hand, it does everything but publish.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container: fedora:45  # has GCC 16
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - run: dnf install -y --setopt=install_weak_deps=False cmake gcc-c++ git jq libcurl-devel libstdc++-static make procps-ng python3 tar gzip
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The tag is the version in mpvx-plugin.json
+        if: github.ref_type == 'tag'
+        run: test "$GITHUB_REF_NAME" = "v$(jq -r .version mpvx-plugin.json)"
+      - name: Test
+        run: |
+          cmake -B build/test -DCMAKE_BUILD_TYPE=Debug -DMPVX_WARNINGS_AS_ERRORS=ON
+          cmake --build build/test -j"$(nproc)"
+          ctest --test-dir build/test -j"$(nproc)" --output-on-failure
+      - run: JOBS=$(nproc) ./package.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package
+          path: dist/*.tar.gz
+          if-no-files-found: error
+
+  # The program takes glibc and libcurl from the system.
+  start:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { image: "ubuntu:24.04", install: "apt-get update -q && apt-get install -y -q libcurl4t64" }
+          - { image: "debian:13", install: "apt-get update -q && apt-get install -y -q libcurl4t64" }
+          - { image: "fedora:45", install: "true" }
+          - { image: "archlinux:latest", install: "true" }
+          - { image: "opensuse/tumbleweed:latest", install: "zypper -n install gzip libcurl4 tar" }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: package
+          path: dist
+      - name: Start it on ${{ matrix.image }}
+        env:
+          IMAGE: ${{ matrix.image }}
+          INSTALL: ${{ matrix.install }}
+        run: |
+          mkdir package
+          tar -C package -xzf dist/gdrive-*-linux-x86_64.tar.gz
+          docker run --rm -v "$PWD:/work:ro" "$IMAGE" bash -c "($INSTALL) >/dev/null && /work/tests/start-check.sh /work/package"
+
+  publish:
+    if: github.ref_type == 'tag'
+    needs: [build, start]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write       # the release
+      id-token: write       # the attestation
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: package
+          path: dist
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: dist/*.tar.gz
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/*.tar.gz --repo "$GITHUB_REPOSITORY" --verify-tag --title "$GITHUB_REF_NAME" --generate-notes
